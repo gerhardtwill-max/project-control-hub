@@ -1,5 +1,6 @@
 import { calculateDeadline, daysFromToday, todayISO, formatLong, parseDate } from "./deadlines.js";
 import { callTool, testConnection, MODELS, AIError } from "./claude.js";
+import * as ai from "./claude.js";
 import { DIGEST_TOOL, DIGEST_TOOL_NO_SUMMARIES, digestSystemPrompt, ASSESS_TOOL, assessSystemPrompt, digestForPrompt } from "./prompts.js";
 import { readFileText } from "./extract.js";
 import * as store from "./store.js";
@@ -166,7 +167,8 @@ async function assess() {
     });
     out.clockEffects = (out.clockEffects || []).filter((e) => e && e.contractId);
     const versions = Object.fromEntries(approvedContracts(project).map((c) => [c.id, { v: c.digestVersion, by: c.approvedBy, at: c.approvedAt }]));
-    state.result = { ...out, at: new Date().toISOString(), projectId: project.id, digestVersions: versions, model: s.model };
+    const answered = ai.lastAnswer?.model || s.model;
+    state.result = { ...out, at: new Date().toISOString(), projectId: project.id, digestVersions: versions, model: answered + (ai.lastAnswer?.fallbackFrom ? ` (fallback from ${ai.lastAnswer.fallbackFrom})` : "") };
     store.cacheAssessment(state.item.key, state.result);
     done();
   } catch (e) { fail(e); }
@@ -219,6 +221,7 @@ async function readContract(form) {
     });
     contract.digest = digest;
     contract.readAt = new Date().toISOString();
+    contract.readBy = (ai.lastAnswer?.model || s.model) + (ai.lastAnswer?.fallbackFrom ? ` (fallback from ${ai.lastAnswer.fallbackFrom})` : "");
     project.contracts.push(contract);
     store.upsertProject(project);
     state.addingContract = false;
@@ -536,7 +539,7 @@ function renderDigest(c, s) {
   return `
     <section class="card digest">
       <h3>${esc(c.name)}</h3>
-      <div class="small muted">${esc(d.form)} · read ${esc((c.readAt || "").slice(0, 10))} from ${esc((c.sourceFiles || []).join(", ") || "pasted text")}</div>
+      <div class="small muted">${esc(d.form)} · read ${esc((c.readAt || "").slice(0, 10))} from ${esc((c.sourceFiles || []).join(", ") || "pasted text")}${c.readBy ? ` by ${esc(c.readBy)}` : ""}</div>
       ${c.approvedAt ? `<div class="msg ok">Approved v${c.digestVersion} by ${esc(c.approvedBy)} on ${esc(longDate(c.approvedAt))}. Any change needs approving again.</div>` : `<div class="msg warn">Not yet approved. It will not be used until you approve it.</div>`}
       ${(d.warnings || []).length ? `<strong>Check these</strong><ul class="warnlist">${d.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
       <strong>Parties</strong><ul>${(d.parties || []).map((p) => `<li>${esc(p.role)}: ${esc(p.name)}</li>`).join("")}</ul>

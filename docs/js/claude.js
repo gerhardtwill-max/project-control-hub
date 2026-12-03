@@ -27,8 +27,29 @@ function strictSchema(schema) {
   return out;
 }
 
+// Anthropic's server-side refusal fallback: when a model's safety classifier declines a request (sometimes a
+// false positive on ordinary contract wording), the API retries it on the fallback model Anthropic recommends.
+// Claude Haiku 5.5 has no server-side fallback, so the setting is left off for it.
+const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+const NO_FALLBACK = new Set();
+function supportsFallback(model) { return !/^claude-haiku-5/.test(model) && !NO_FALLBACK.has(model); }
+
+export let lastAnswer = { model: null, fallbackFrom: null, id: null };
+
 async function post(fetchImpl, apiKey, body) {
+  try { return await postOnce(fetchImpl, apiKey, body); }
+  catch (e) {
+    // If the browser blocks the beta header, carry on without the fallback setting.
+    if (!body.fallbacks) throw e;
+    NO_FALLBACK.add(body.model);
+    const { fallbacks, ...rest } = body;
+    return postOnce(fetchImpl, apiKey, rest);
+  }
+}
+
+async function postOnce(fetchImpl, apiKey, body) {
   let res;
+  const extra = body.fallbacks ? { "anthropic-beta": FALLBACK_BETA } : {};
   try {
     res = await fetchImpl(API_URL, {
       method: "POST",
@@ -37,6 +58,7 @@ async function post(fetchImpl, apiKey, body) {
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
+        ...extra,
       },
       body: JSON.stringify(body),
     });
@@ -62,6 +84,7 @@ function jsonFromText(text) {
 
 function requestFor(method, { model, maxTokens, system, userContent, tool }) {
   const base = { model, max_tokens: maxTokens, messages: [{ role: "user", content: userContent }] };
+  if (supportsFallback(model)) base.fallbacks = "default";
   if (method === "structured") {
     return { ...base, system: `${system}\n\nAnswer only with the JSON object described by the output schema (${tool.description})`, output_config: { format: { type: "json_schema", schema: strictSchema(tool.input_schema) } } };
   }
@@ -90,6 +113,10 @@ export async function callTool({ apiKey, model, system, userContent, tool, maxTo
   let res, data, method, lastRefusal = "";
   for (method of order) {
     ({ res, data } = await post(fetchImpl, apiKey, requestFor(method, { model, maxTokens, system, userContent, tool })));
+    if (!res.ok && res.status === 400 && /fallback/i.test(data?.error?.message || "") && supportsFallback(model)) {
+      NO_FALLBACK.add(model);
+      ({ res, data } = await post(fetchImpl, apiKey, requestFor(method, { model, maxTokens, system, userContent, tool })));
+    }
     if (res.ok || !isMethodRefusal(res.status, data?.error?.message)) break;
     lastRefusal = data?.error?.message || "";
   }
@@ -100,10 +127,12 @@ export async function callTool({ apiKey, model, system, userContent, tool, maxTo
     throw new AIError(`The AI service returned an error: ${msg}`);
   }
   METHOD.set(model, method);
+  const fb = (data?.content || []).find((b) => b.type === "fallback");
+  lastAnswer = { model: data?.model || model, fallbackFrom: fb ? (fb.from?.model || model) : null, id: data?.id || null };
   if (data?.stop_reason === "max_tokens") throw new AIError("The AI's answer was cut off because it was too long. Try a shorter document, or split it.");
   if (data?.stop_reason === "refusal") {
     const detail = [data?.stop_details && JSON.stringify(data.stop_details), textOf(data).slice(0, 160).replace(/\s+/g, " ")].filter(Boolean).join("; ");
-    const err = new AIError(`The AI declined to process this content (model: ${model}${detail ? `; ${detail}` : ""}).`);
+    const err = new AIError(`The AI declined to process this content (model: ${data?.model || model}${supportsFallback(model) ? ", fallback model also tried" : ""}${data?.id ? `; message id ${data.id}` : ""}${detail ? `; ${detail}` : ""}).`);
     err.declined = true;
     throw err;
   }

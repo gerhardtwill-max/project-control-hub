@@ -2,7 +2,7 @@
 // Outlook's roaming settings (stored in the user's own mailbox). Contracts, digests and the register are
 // kept on this computer and can be exported to a file to share with colleagues.
 
-import { DEFAULT_BANK_HOLIDAYS } from "./deadlines.js?b=mx7jyd01";
+import { DEFAULT_BANK_HOLIDAYS } from "./deadlines.js?b=mx7k5am8";
 
 const NS = "pch.v1.";
 const ROAMING_KEYS = ["apiKey", "model", "userName", "deputyEmail", "autoAssess"];

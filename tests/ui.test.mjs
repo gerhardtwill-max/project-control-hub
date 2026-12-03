@@ -30,6 +30,8 @@ await page.route("https://api.anthropic.com/v1/messages", async (route) => {
     return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: 'tool_choice: type "tool" and "any" are not supported for this model.' } }) });
   }
   assert.ok(body.output_config?.format?.type === "json_schema", "structured outputs used");
+  assert.equal(body.fallbacks, "default", "refusal fallback requested");
+  assert.equal(req.headers()["anthropic-beta"], "server-side-fallback-2026-07-01");
   const props = body.output_config.format.schema.properties;
   const tool = props.mechanisms ? "record_contract_digest" : props.clockEffects ? "record_email_assessment" : "ok";
   assert.ok(!/verbatim/i.test(body.system), "no request to copy contract text");
