@@ -152,6 +152,10 @@ await page.click('button[data-view="contracts"]');
 await page.screenshot({ path: `${shots}/05-contracts.png`, fullPage: true });
 await page.click('button[data-view="settings"]');
 await page.screenshot({ path: `${shots}/06-settings.png`, fullPage: true });
+const built = JSON.parse(readFileSync(`${root}dist/version.json`, "utf8")).build;
+assert.ok((await page.locator("main").innerText()).includes(`release ${built}`), "the panel runs the current release");
+const loaded = await page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => n.includes("/js/")));
+assert.ok(loaded.length >= 5 && loaded.every((n) => n.includes(`?b=${built}`)), "every script loaded at this release's address");
 
 assert.deepEqual(pageErrors.filter((e) => !e.includes("status of 400")), [], "no errors in the page");
 assert.equal(aiRequests.filter((r) => r.body.tool_choice).length, 0, "no forced tool calls sent to Sonnet 5.5");

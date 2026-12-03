@@ -19,7 +19,7 @@ writeFileSync(`${root}dist/.nojekyll`, "");
 import { readdirSync } from "node:fs";
 const stamp = Date.now().toString(36);
 const bust = (file, fn) => writeFileSync(file, fn(readFileSync(file, "utf8")));
-bust(`${root}dist/taskpane.html`, (t) => t.replace(/(href|src)="(css\/app\.css|js\/app\.js)"/g, `$1="$2?b=${stamp}"`));
+writeFileSync(`${root}dist/version.json`, JSON.stringify({ build: stamp, version, builtAt: new Date().toISOString() }));
 for (const f of readdirSync(`${root}dist/js`)) {
   bust(`${root}dist/js/${f}`, (t) => t.replace(/(from\s+"\.\/[\w-]+\.js)"/g, `$1?b=${stamp}"`).replace(/(import\("\.\.\/vendor\/[\w.-]+\.mjs)"/g, `$1?b=${stamp}"`));
 }

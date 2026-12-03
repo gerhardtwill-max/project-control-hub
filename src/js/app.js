@@ -577,7 +577,7 @@ function renderSettings(s) {
       <p class="small">Projects, digests, the register and cached assessments are stored on this computer only. Use "Share project file" on the Contracts tab to give a project to a colleague.</p>
       <button class="link danger" data-action="clearAll">Delete all add-in data on this computer</button>
     </section>
-    <p class="small muted">Project Control Hub test version 0.1. Outline views are for professional review and are not legal advice. Deadlines are calculated without AI from the approved digest; check the working before relying on them.</p>`;
+    <p class="small muted">Project Control Hub test version 0.1 (release ${esc(window.PCH_BUILD || "dev")}). Outline views are for professional review and are not legal advice. Deadlines are calculated without AI from the approved digest; check the working before relying on them.</p>`;
 }
 
 // ---------- Events ----------

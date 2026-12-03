@@ -3,12 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache">
   <title>Project Control Hub</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Load the latest release every time: version.json is fetched without cache, and every file of a
+    // release has its own address, so Outlook can never keep running an old copy.
+    (function () {
+      function load(build) {
+        window.PCH_BUILD = build || "unknown";
+        var q = build ? "?b=" + encodeURIComponent(build) : "";
+        var css = document.createElement("link");
+        css.rel = "stylesheet"; css.href = "css/app.css" + q;
+        document.head.appendChild(css);
+        var js = document.createElement("script");
+        js.type = "module"; js.src = "js/app.js" + q;
+        document.body.appendChild(js);
+      }
+      function start() {
+        fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : {}; })
+          .then(function (v) { load(v.build); })
+          .catch(function () { load(null); });
+      }
+      if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+    })();
+  </script>
 </head>
 <body>
   <div id="app"><p class="loading">Loading…</p></div>
-  <script type="module" src="js/app.js"></script>
 </body>
 </html>

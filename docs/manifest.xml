@@ -5,7 +5,7 @@
            xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
            xsi:type="MailApp">
   <Id>4c676ba6-9eea-41d4-8a28-77fd699a4db0</Id>
-  <Version>1.0.0.0</Version>
+  <Version>1.0.1.0</Version>
   <ProviderName>Project Control Hub</ProviderName>
   <DefaultLocale>en-GB</DefaultLocale>
   <DisplayName DefaultValue="Project Control Hub"/>
@@ -27,7 +27,7 @@
   <FormSettings>
     <Form xsi:type="ItemRead">
       <DesktopSettings>
-        <SourceLocation DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/taskpane.html?v=1.0.0.0"/>
+        <SourceLocation DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/taskpane.html?v=1.0.1.0"/>
         <RequestedHeight>250</RequestedHeight>
       </DesktopSettings>
     </Form>
@@ -80,7 +80,7 @@
         </bt:Images>
         <bt:Urls>
           <bt:Url id="Commands.Url" DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/commands.html"/>
-          <bt:Url id="Taskpane.Url" DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/taskpane.html?v=1.0.0.0"/>
+          <bt:Url id="Taskpane.Url" DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/taskpane.html?v=1.0.1.0"/>
         </bt:Urls>
         <bt:ShortStrings>
           <bt:String id="GroupLabel" DefaultValue="Project Control Hub"/>
@@ -134,7 +134,7 @@
         </bt:Images>
         <bt:Urls>
           <bt:Url id="Commands.Url" DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/commands.html"/>
-          <bt:Url id="Taskpane.Url" DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/taskpane.html?v=1.0.0.0"/>
+          <bt:Url id="Taskpane.Url" DefaultValue="https://gerhardtwill-max.github.io/project-control-hub/taskpane.html?v=1.0.1.0"/>
         </bt:Urls>
         <bt:ShortStrings>
           <bt:String id="GroupLabel" DefaultValue="Project Control Hub"/>
