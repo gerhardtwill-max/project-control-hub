@@ -101,7 +101,12 @@ export async function callTool({ apiKey, model, system, userContent, tool, maxTo
   }
   METHOD.set(model, method);
   if (data?.stop_reason === "max_tokens") throw new AIError("The AI's answer was cut off because it was too long. Try a shorter document, or split it.");
-  if (data?.stop_reason === "refusal") throw new AIError("The AI declined to process this content.");
+  if (data?.stop_reason === "refusal") {
+    const detail = [data?.stop_details && JSON.stringify(data.stop_details), textOf(data).slice(0, 160).replace(/\s+/g, " ")].filter(Boolean).join("; ");
+    const err = new AIError(`The AI declined to process this content (model: ${model}${detail ? `; ${detail}` : ""}).`);
+    err.declined = true;
+    throw err;
+  }
   const out = resultFrom(method, data, tool);
   if (!out || typeof out !== "object") {
     const snippet = textOf(data).slice(0, 160).replace(/\s+/g, " ");

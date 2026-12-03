@@ -1,6 +1,6 @@
 import { calculateDeadline, daysFromToday, todayISO, formatLong, parseDate } from "./deadlines.js";
 import { callTool, testConnection, MODELS, AIError } from "./claude.js";
-import { DIGEST_TOOL, digestSystemPrompt, ASSESS_TOOL, assessSystemPrompt, digestForPrompt } from "./prompts.js";
+import { DIGEST_TOOL, DIGEST_TOOL_NO_SUMMARIES, digestSystemPrompt, ASSESS_TOOL, assessSystemPrompt, digestForPrompt } from "./prompts.js";
 import { readFileText } from "./extract.js";
 import * as store from "./store.js";
 
@@ -198,11 +198,18 @@ async function readContract(form) {
     const text = parts.join("\n\n");
     if (text.length > 900000) throw new Error("These documents are too long to read in one go. Leave out appendices that have no contract terms (drawings, specifications) and try again.");
     setBusy("The AI is reading the contract and building its digest. A long contract can take two or three minutes…");
-    const digest = await callTool({
-      apiKey: s.apiKey, model: s.model, tool: DIGEST_TOOL, maxTokens: 32000,
+    const ask = (tool) => callTool({
+      apiKey: s.apiKey, model: s.model, tool, maxTokens: 32000,
       system: digestSystemPrompt({ ourSide: contract.ourSide, otherParty: contract.otherParty, role: ROLES[contract.role], today: todayISO() }),
-      userContent: `Contract name: ${contract.name}\nForm stated by the user: ${contract.form}\n\n${text}`,
+      userContent: `Contract name: ${contract.name}\nForm stated by the user: ${contract.form}\n\nCONTRACT DOCUMENTS:\n${text}`,
     });
+    let digest;
+    try { digest = await ask(DIGEST_TOOL); }
+    catch (e) {
+      if (!(e instanceof AIError) || !e.declined) throw e;
+      setBusy("The AI declined the first attempt. Trying again without clause summaries…");
+      digest = await ask(DIGEST_TOOL_NO_SUMMARIES);
+    }
     const seen = new Set();
     digest.mechanisms = (digest.mechanisms || []).map((m, i) => {
       let id = String(m.id || `m${i + 1}`).toLowerCase().replace(/[^a-z0-9-]+/g, "-");
@@ -549,7 +556,7 @@ function renderDigest(c, s) {
           </div>
           <div class="small">If missed: ${esc(m.consequence)}</div>
           ${m.amendmentNote ? `<div class="small"><i>${esc(m.amendmentNote)}</i></div>` : ""}
-          ${m.clauseText ? `<details><summary class="small">Clause text</summary><blockquote class="small">${esc(m.clauseText)}</blockquote></details>` : ""}
+          ${(m.clauseSummary || m.clauseText) ? `<div class="small"><i>Clause in short:</i> ${esc(m.clauseSummary || m.clauseText)}</div>` : ""}
           <button class="link danger small" data-action="removeMech" data-i="${i}">Remove this item</button>
         </div>`).join("")}
       <div class="row gap">

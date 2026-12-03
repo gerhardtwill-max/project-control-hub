@@ -54,7 +54,7 @@ export const DIGEST_TOOL = {
             timeBar: { type: "boolean", description: "True if missing the period loses the entitlement." },
             amended: { type: "boolean" },
             amendmentNote: { type: "string" },
-            clauseText: { type: "string", description: "A short verbatim extract of the operative words, at most 80 words." },
+            clauseSummary: { type: "string", description: "The operative requirement in your own words (one or two sentences). Do not copy the clause text." },
           },
           required: ["id", "name", "clauseRef", "actor", "trigger", "period", "consequence", "timeBar"],
         },
@@ -74,9 +74,12 @@ export const DIGEST_TOOL = {
   },
 };
 
+export const DIGEST_TOOL_NO_SUMMARIES = JSON.parse(JSON.stringify(DIGEST_TOOL));
+delete DIGEST_TOOL_NO_SUMMARIES.input_schema.properties.mechanisms.items.properties.clauseSummary;
+
 export function digestSystemPrompt({ ourSide, otherParty, role, today }) {
   return [
-    "You are assisting a UK construction lawyer or contract manager. Read the contract documents provided and record a digest using the tool.",
+    "You are assisting a UK construction lawyer or contract manager who is a party's adviser on this project and holds these contract documents. Read them and produce a structured digest of the time limits for contract administration.",
     `The user's organisation is the ${ourSide} under this contract. The other party is ${otherParty || "named in the documents"}. This contract's place in the project is: ${role}.`,
     `Today's date is ${today}.`,
     "Rules:",
@@ -84,7 +87,7 @@ export function digestSystemPrompt({ ourSide, otherParty, role, today }) {
     "- Where the documents amend a standard clause, record the amended position and set amended=true with a note. Read schedules of amendments, Z clauses, particular conditions and contract data carefully.",
     "- Where a period is in days, decide whether bank holidays are excluded (the Construction Act 1996 s.116 and most JCT and NEC UK forms exclude Christmas Day, Good Friday and bank holidays from periods of days). Weeks are calendar weeks.",
     "- 'actor' is from the user's side: 'us' if the user's organisation must act, 'them' if the other party must.",
-    "- Quote clause text only from the documents supplied. Never invent clause numbers or wording. If something is unclear, say so in warnings.",
+    "- Summarise clauses in your own words; do not reproduce the text of the contract or of any standard form. Give clause numbers exactly as they appear. Never invent clause numbers. If something is unclear, say so in warnings.",
     "- Use British English.",
   ].join("\n");
 }
@@ -172,7 +175,7 @@ export function digestForPrompt(project) {
         payment: c.digest.payment,
         mechanisms: c.digest.mechanisms.map((m) => ({
           id: m.id, name: m.name, clauseRef: m.clauseRef, actor: m.actor, trigger: m.trigger,
-          period: m.period, runsFrom: m.runsFrom, consequence: m.consequence, timeBar: m.timeBar, clauseText: m.clauseText,
+          period: m.period, runsFrom: m.runsFrom, consequence: m.consequence, timeBar: m.timeBar, clauseSummary: m.clauseSummary || m.clauseText,
         })),
       };
     });

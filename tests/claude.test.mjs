@@ -68,3 +68,8 @@ test("Key rejected", async () => {
   const f = fakeFetch(() => ({ status: 401, json: { error: { message: "invalid x-api-key" } } }));
   await assert.rejects(callTool({ apiKey: "k", model: "claude-sonnet-5-5-q", system: "s", userContent: "u", tool, fetchImpl: f }), /key was rejected/);
 });
+
+test("A safety refusal is marked as declined, with the model named", async () => {
+  const f = fakeFetch(() => ok([], "refusal"));
+  await assert.rejects(callTool({ apiKey: "k", model: "claude-sonnet-5-5-r", system: "s", userContent: "u", tool, fetchImpl: f }), (e) => e.declined === true && /claude-sonnet-5-5-r/.test(e.message));
+});

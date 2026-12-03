@@ -32,6 +32,11 @@ await page.route("https://api.anthropic.com/v1/messages", async (route) => {
   assert.ok(body.output_config?.format?.type === "json_schema", "structured outputs used");
   const props = body.output_config.format.schema.properties;
   const tool = props.mechanisms ? "record_contract_digest" : props.clockEffects ? "record_email_assessment" : "ok";
+  assert.ok(!/verbatim/i.test(body.system), "no request to copy contract text");
+  if (props.mechanisms && props.mechanisms.items.properties.clauseSummary && !globalThis.__refusedOnce) {
+    globalThis.__refusedOnce = true;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "m", type: "message", role: "assistant", stop_reason: "refusal", content: [] }) });
+  }
   let input;
   if (tool === "ok") input = { ok: true };
   if (tool === "record_contract_digest") {
@@ -101,7 +106,10 @@ await page.fill('#addContractForm input[name="otherParty"]', "Aldmore M&E Servic
 await page.setInputFiles('#addContractForm input[name="files"]', `${root}tests/sample-subcontract.pdf`);
 await page.click('#addContractForm button[type="submit"]');
 await page.waitForSelector(".digest", { timeout: 20000 });
-const digestReq = aiRequests.find((r) => r.body.output_config?.format.schema.properties.mechanisms);
+const digestReqs = aiRequests.filter((r) => r.body.output_config?.format.schema.properties.mechanisms);
+assert.equal(digestReqs.length, 2, "declined once, then retried without summaries");
+assert.ok(!digestReqs[1].body.output_config.format.schema.properties.mechanisms.items.properties.clauseSummary);
+const digestReq = digestReqs[1];
 assert.ok(digestReq.body.messages[0].content.includes("TEST MARKER PAGE TWO"), "PDF text (page 2) reached the AI");
 assert.equal(digestReq.headers["anthropic-dangerous-direct-browser-access"], "true");
 await page.screenshot({ path: `${shots}/02-digest-review.png`, fullPage: true });
