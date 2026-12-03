@@ -11,11 +11,20 @@ export const MODELS = [
 
 export class AIError extends Error {}
 
-// Models that refuse a forced tool choice. Remembered for the session so the refusal costs one call only.
-const NO_FORCED_TOOL = new Set();
+// How each model is asked for a fixed-format answer. Newer models (e.g. Claude Sonnet 5.5 and Opus 5.5)
+// refuse a forced tool choice; for them we use structured outputs (output_config.format), which return
+// JSON matching the schema in a text block. Older or smaller models use a forced tool call.
+// The method that worked is remembered per model for the rest of the session.
+const METHOD = new Map();
+const STRUCTURED_FIRST = /^claude-(sonnet|opus|fable|mythos)-5/;
 
-function isToolChoiceRefusal(status, msg) {
-  return status === 400 && /tool_choice/i.test(msg || "");
+function strictSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(strictSchema);
+  if (!schema || typeof schema !== "object") return schema;
+  const out = {};
+  for (const [k, v] of Object.entries(schema)) out[k] = (k === "properties") ? Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, strictSchema(pv)])) : strictSchema(v);
+  if (out.type === "object") out.additionalProperties = false;
+  return out;
 }
 
 async function post(fetchImpl, apiKey, body) {
@@ -39,49 +48,66 @@ async function post(fetchImpl, apiKey, body) {
   return { res, data };
 }
 
-function toolInputFrom(data, tool) {
-  const block = (data?.content || []).find((b) => b.type === "tool_use" && b.name === tool.name);
-  if (block) return block.input;
-  // Fallback: a JSON object written as text.
-  const text = (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
-  const start = text.indexOf("{"), end = text.lastIndexOf("}");
-  if (start >= 0 && end > start) {
-    try { return JSON.parse(text.slice(start, end + 1)); } catch { /* not JSON */ }
-  }
+function textOf(data) {
+  return (data?.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+}
+
+function jsonFromText(text) {
+  const t = String(text || "").replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  try { return JSON.parse(t); } catch { /* try the outermost object */ }
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch { /* not JSON */ } }
   return null;
 }
 
+function requestFor(method, { model, maxTokens, system, userContent, tool }) {
+  const base = { model, max_tokens: maxTokens, messages: [{ role: "user", content: userContent }] };
+  if (method === "structured") {
+    return { ...base, system: `${system}\n\nAnswer only with the JSON object described by the output schema (${tool.description})`, output_config: { format: { type: "json_schema", schema: strictSchema(tool.input_schema) } } };
+  }
+  if (method === "forced") return { ...base, system, tools: [tool], tool_choice: { type: "tool", name: tool.name } };
+  return { ...base, system: `${system}\n\nYou must give your answer by calling the ${tool.name} tool exactly once. Do not answer in plain text.`, tools: [tool], tool_choice: { type: "auto" } };
+}
+
+function resultFrom(method, data, tool) {
+  if (method === "structured") return jsonFromText(textOf(data));
+  const block = (data?.content || []).find((b) => b.type === "tool_use" && b.name === tool.name);
+  return block ? block.input : jsonFromText(textOf(data));
+}
+
+// A 400 that says this way of asking is not supported (as opposed to a problem with the content).
+function isMethodRefusal(status, msg) {
+  return status === 400 && /tool_choice|output_config|output_format|json_schema|schema|not supported/i.test(msg || "");
+}
+
 /**
- * Ask the model to answer by filling in one tool, and return that tool's input.
- * Uses a forced tool choice where the model allows it; otherwise lets the model choose,
- * with an instruction that the tool must be used.
+ * Ask the model for an answer in the shape of one tool's input schema, and return it.
  */
 export async function callTool({ apiKey, model, system, userContent, tool, maxTokens = 8000, fetchImpl = fetch }) {
   if (!apiKey) throw new AIError("No AI key is set. Add it in Settings.");
-  const base = { model, max_tokens: maxTokens, tools: [tool], messages: [{ role: "user", content: userContent }] };
-  const autoSystem = `${system}\n\nYou must give your answer by calling the ${tool.name} tool exactly once. Do not answer in plain text.`;
-
-  let forced = !NO_FORCED_TOOL.has(model);
-  let { res, data } = forced
-    ? await post(fetchImpl, apiKey, { ...base, system, tool_choice: { type: "tool", name: tool.name } })
-    : await post(fetchImpl, apiKey, { ...base, system: autoSystem, tool_choice: { type: "auto" } });
-
-  if (forced && !res.ok && isToolChoiceRefusal(res.status, data?.error?.message)) {
-    NO_FORCED_TOOL.add(model);
-    forced = false;
-    ({ res, data } = await post(fetchImpl, apiKey, { ...base, system: autoSystem, tool_choice: { type: "auto" } }));
+  const known = METHOD.get(model);
+  const order = known ? [known] : (STRUCTURED_FIRST.test(model) ? ["structured", "forced", "auto"] : ["forced", "structured", "auto"]);
+  let res, data, method, lastRefusal = "";
+  for (method of order) {
+    ({ res, data } = await post(fetchImpl, apiKey, requestFor(method, { model, maxTokens, system, userContent, tool })));
+    if (res.ok || !isMethodRefusal(res.status, data?.error?.message)) break;
+    lastRefusal = data?.error?.message || "";
   }
-
   if (!res.ok) {
-    const msg = data?.error?.message || `status ${res.status}`;
+    const msg = data?.error?.message || lastRefusal || `status ${res.status}`;
     if (res.status === 401) throw new AIError("The AI key was rejected. Check it in Settings.");
     if (res.status === 429) throw new AIError("The AI service is busy or the account's limit was reached. Wait a minute and try again.");
     throw new AIError(`The AI service returned an error: ${msg}`);
   }
+  METHOD.set(model, method);
   if (data?.stop_reason === "max_tokens") throw new AIError("The AI's answer was cut off because it was too long. Try a shorter document, or split it.");
-  const input = toolInputFrom(data, tool);
-  if (!input) throw new AIError("The AI did not return a result in the expected form. Try again.");
-  return input;
+  if (data?.stop_reason === "refusal") throw new AIError("The AI declined to process this content.");
+  const out = resultFrom(method, data, tool);
+  if (!out || typeof out !== "object") {
+    const snippet = textOf(data).slice(0, 160).replace(/\s+/g, " ");
+    throw new AIError(`The AI did not return a result in the expected form (method: ${method}, stop: ${data?.stop_reason || "unknown"}${snippet ? `, began: "${snippet}"` : ""}). Try again, and tell us if it repeats.`);
+  }
+  return out;
 }
 
 export async function testConnection({ apiKey, model, fetchImpl = fetch }) {

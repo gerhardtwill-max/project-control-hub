@@ -9,7 +9,7 @@ export async function readFileText(file) {
 }
 
 async function readPdf(file) {
-  const pdfjs = await import("../vendor/pdf.min.mjs?b=mx7isnp3");
+  const pdfjs = await import("../vendor/pdf.min.mjs?b=mx7jhj6w");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
   const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
   const pages = [];
