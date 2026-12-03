@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Control Hub — help</title>
+  <style>
+    body { font: 16px/1.55 -apple-system, "Segoe UI", Arial, sans-serif; color: #14202e; max-width: 720px; margin: 40px auto; padding: 0 20px; }
+    h1 { font-size: 26px; } h2 { font-size: 18px; margin-top: 28px; }
+    code { background: #f1f4f8; padding: 1px 5px; border-radius: 4px; }
+    .note { background: #fff3dc; padding: 10px 14px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Project Control Hub for Outlook (test version)</h1>
+  <p>Checks construction project emails against the project's contracts: which contract, which clock, the deadline with its working, and an outline view of the merits.</p>
+  <h2>Install</h2>
+  <ol>
+    <li>Download <a href="manifest.xml" download>manifest.xml</a>.</li>
+    <li>In Outlook, open <b>Get Add-ins</b> (Apps on the toolbar, or the "…" menu on a message), choose <b>My add-ins</b>, then <b>Add a custom add-in → Add from file</b>, and pick <code>manifest.xml</code>.</li>
+    <li>Open any email and choose <b>Contract check</b>. Pin the panel so it stays open.</li>
+  </ol>
+  <h2>First use</h2>
+  <ol>
+    <li><b>Settings:</b> enter your name and your firm's Anthropic API key, then Test and Save.</li>
+    <li><b>Contracts:</b> create a project, add each contract with its documents, check the digest, and approve it.</li>
+    <li><b>This email:</b> open an email; it is assessed against the approved digests.</li>
+  </ol>
+  <p class="note">Outline views are for professional review and are not legal advice. Deadlines are calculated without AI from the approved digest; check the working before relying on them.</p>
+</body>
+</html>
