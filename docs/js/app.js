@@ -1,8 +1,8 @@
-import { calculateDeadline, daysFromToday, todayISO, formatLong, parseDate } from "./deadlines.js";
-import { callTool, testConnection, MODELS, AIError } from "./claude.js";
-import { DIGEST_TOOL, digestSystemPrompt, ASSESS_TOOL, assessSystemPrompt, digestForPrompt } from "./prompts.js";
-import { readFileText } from "./extract.js";
-import * as store from "./store.js";
+import { calculateDeadline, daysFromToday, todayISO, formatLong, parseDate } from "./deadlines.js?b=mx7isnp3";
+import { callTool, testConnection, MODELS, AIError } from "./claude.js?b=mx7isnp3";
+import { DIGEST_TOOL, digestSystemPrompt, ASSESS_TOOL, assessSystemPrompt, digestForPrompt } from "./prompts.js?b=mx7isnp3";
+import { readFileText } from "./extract.js?b=mx7isnp3";
+import * as store from "./store.js?b=mx7isnp3";
 
 const FORMS = [
   "NEC4 ECC", "NEC4 ECS (subcontract)", "NEC3 ECC", "NEC3 ECS (subcontract)",

@@ -26,6 +26,12 @@ await page.route("https://api.anthropic.com/v1/messages", async (route) => {
   const body = JSON.parse(req.postData());
   aiRequests.push({ headers: req.headers(), body });
   const tool = body.tools[0].name;
+  // Behave like newer models: refuse a forced tool choice.
+  if (body.tool_choice?.type === "tool" || body.tool_choice?.type === "any") {
+    return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: 'tool_choice: type "tool" and "any" are not supported for this model.' } }) });
+  }
+  assert.equal(body.tool_choice?.type, "auto");
+  assert.ok(body.system.includes(`calling the ${tool} tool`), "auto mode tells the model to use the tool");
   let input;
   if (tool === "ok") input = { ok: true };
   if (tool === "record_contract_digest") {
@@ -65,7 +71,7 @@ await page.route("https://api.anthropic.com/v1/messages", async (route) => {
     };
   }
   await new Promise((r) => setTimeout(r, 150));
-  route.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "msg_test", type: "message", role: "assistant", stop_reason: "tool_use", content: [{ type: "tool_use", id: "tu_1", name: tool, input }] }) });
+  route.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "msg_test", type: "message", role: "assistant", stop_reason: "tool_use", content: [{ type: "text", text: "Here is my assessment." }, { type: "tool_use", id: "tu_1", name: tool, input }] }) });
 });
 
 const base = "http://localhost:8765/taskpane.html";
@@ -147,7 +153,9 @@ await page.screenshot({ path: `${shots}/05-contracts.png`, fullPage: true });
 await page.click('button[data-view="settings"]');
 await page.screenshot({ path: `${shots}/06-settings.png`, fullPage: true });
 
-assert.deepEqual(pageErrors, [], "no errors in the page");
-console.log("UI test passed. AI calls:", aiRequests.map((r) => r.body.tools[0].name).join(", "));
+assert.deepEqual(pageErrors.filter((e) => !e.includes("status of 400")), [], "no errors in the page");
+const forcedTries = aiRequests.filter((r) => r.body.tool_choice?.type === "tool").length;
+assert.equal(forcedTries, 1, "the refusal is remembered after the first call");
+console.log("UI test passed. AI calls:", aiRequests.map((r) => `${r.body.tools[0].name}(${r.body.tool_choice.type})`).join(", "));
 await browser.close();
 server.kill();

@@ -15,6 +15,15 @@ mkdirSync(`${root}dist`, { recursive: true });
 cpSync(`${root}src`, `${root}dist`, { recursive: true });
 writeFileSync(`${root}dist/.nojekyll`, "");
 
+// Give every release fresh file addresses so Outlook does not keep running a cached copy.
+import { readdirSync } from "node:fs";
+const stamp = Date.now().toString(36);
+const bust = (file, fn) => writeFileSync(file, fn(readFileSync(file, "utf8")));
+bust(`${root}dist/taskpane.html`, (t) => t.replace(/(href|src)="(css\/app\.css|js\/app\.js)"/g, `$1="$2?b=${stamp}"`));
+for (const f of readdirSync(`${root}dist/js`)) {
+  bust(`${root}dist/js/${f}`, (t) => t.replace(/(from\s+"\.\/[\w-]+\.js)"/g, `$1?b=${stamp}"`).replace(/(import\("\.\.\/vendor\/[\w.-]+\.mjs)"/g, `$1?b=${stamp}"`));
+}
+
 const x = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 function overrides(v11) {
